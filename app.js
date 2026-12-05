@@ -3,7 +3,7 @@
 var $ = function(s){return document.querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 var PLANES=['Citas','Amigos','Familia'];
-var S={places:[],loaded:false,timedOut:false,tab:'mapa',fTipos:[],fEstados:[],fPlanes:[],sel:null,mode:'peek',me:null,sort:'nombre',sat:true};
+var S={places:[],loaded:false,timedOut:false,tab:'mapa',fTipos:[],fEstados:[],fPlanes:[],q:'',ciudad:null,clase:null,sel:null,mode:'peek',me:null,sort:'nombre',sat:true};
 var sheet=$('#sheet');
 
 /* Datos: los sitios vienen de data/places.json; lo que cambias tú (nota, plan, visitado...) se guarda en este dispositivo. */
@@ -20,11 +20,19 @@ function save(id,patch){
 }
 /* Filtros combinables: dentro de un grupo vale cualquiera de los marcados; entre grupos tienen que cumplirse todos. */
 function anyOf(sel,list){return !sel.length||list.some(function(x){return sel.indexOf(x)>=0;});}
+function norm(t){return String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function matchQ(p){
+  var q=norm(S.q).trim(); if(!q){return true;}
+  var hay=norm([p.nombre,p.barrio,p.direccion,p.ciudad,(p.tipos||[]).join(' '),(p.planes||[]).join(' '),p.nota,p.plato,p.motivo].join(' '));
+  return q.split(/\s+/).every(function(w){return hay.indexOf(w)>=0;});
+}
 function visible(){
   return S.places.filter(function(p){
-    return anyOf(S.fTipos,p.tipos||[]) && anyOf(S.fPlanes,p.planes||[]) && anyOf(S.fEstados,[p.visitado?'visitado':'pendiente']);
+    return anyOf(S.fTipos,p.tipos||[]) && anyOf(S.fPlanes,p.planes||[]) && anyOf(S.fEstados,[p.visitado?'visitado':'pendiente'])
+      && (!S.ciudad||p.ciudad===S.ciudad) && (!S.clase||(p.clase||'restaurante')===S.clase) && matchQ(p);
   });
 }
+function clearFilters(){S.fTipos=[];S.fEstados=[];S.fPlanes=[];S.q='';S.ciudad=null;S.clase=null;var q=document.getElementById('q');if(q){q.value='';}refresh(true);}
 function toggleIn(arr,v){var i=arr.indexOf(v);if(i>=0){arr.splice(i,1);}else{arr.push(v);}}
 function byId(id){for(var i=0;i<S.places.length;i++){if(S.places[i].id===id){return S.places[i];}}return null;}
 function photoUrl(p){return (typeof p.foto==='string'&&/^fotos\/[A-Za-z0-9._-]+$/.test(p.foto))?p.foto:null;}
@@ -73,7 +81,15 @@ function renderMarkers(){
   });
   cluster.addLayers(arr);
 }
-function refreshSel(){renderMarkers();}
+var sedesLayer=L.layerGroup().addTo(map);
+function refreshSel(){
+  renderMarkers(); sedesLayer.clearLayers();
+  var p=byId(S.sel); if(!p||!p.otras){return;}
+  p.otras.forEach(function(o){
+    L.marker([o.lat,o.lon],{icon:L.divIcon({className:'mkw',html:'<div class="sede" title="'+esc(o.nombre)+'"></div>',iconSize:[22,22],iconAnchor:[11,11]}),title:o.nombre})
+      .on('click',function(){toast('Otra sede: '+o.nombre+' · '+o.direccion);}).addTo(sedesLayer);
+  });
+}
 function labelsByZoom(){$('#map').classList.toggle('labels-on',map.getZoom()>=15);}
 map.on('zoomend',labelsByZoom); labelsByZoom();
 function sheetH(){return sheet.classList.contains('open')&&window.innerWidth<720?sheet.offsetHeight:0;}
@@ -86,6 +102,16 @@ function fit(list){
   var b=L.latLngBounds(list.map(function(p){return [p.lat,p.lon];}));
   map.fitBounds(b,{paddingTopLeft:[40,60],paddingBottomRight:[40,60],maxZoom:15});
 }
+var lastRand=null;
+$('#zrand').addEventListener('click',function(){
+  var vis=visible(); if(!vis.length){toast('No hay sitios con estos filtros.');return;}
+  var pool=vis.filter(function(p){return !p.visitado;}); if(!pool.length){pool=vis;}
+  if(S.me){pool=pool.slice().sort(function(a,b){return distOf(a)-distOf(b);}).slice(0,5);}
+  if(pool.length>1&&lastRand){pool=pool.filter(function(p){return p.id!==lastRand;});}
+  var p=pool[Math.floor(Math.random()*pool.length)]; lastRand=p.id;
+  if(S.tab!=='mapa'){setTab('mapa');}
+  openSheet(p.id,'peek'); toast('¿Qué tal '+p.nombre+'?');
+});
 $('#zfit').addEventListener('click',function(){fit(visible());});
 window.addEventListener('resize',function(){map.invalidateSize();});
 
@@ -129,6 +155,12 @@ function renderFilters(){
   r2.appendChild(chip('Visitados',S.fEstados.indexOf('visitado')>=0,function(){S.fEstados=(S.fEstados.indexOf('visitado')>=0?[]:['visitado']);refresh(true);}));
   var sep=document.createElement('span'); sep.className='sep'; r2.appendChild(sep);
   planes.forEach(function(x){r2.appendChild(chip(x,S.fPlanes.indexOf(x)>=0,function(){toggleIn(S.fPlanes,x);refresh(true);}));});
+  var r3=$('#rowExtra'); r3.textContent='';
+  var ciudades=[],clases=[]; S.places.forEach(function(p){if(p.ciudad&&ciudades.indexOf(p.ciudad)<0){ciudades.push(p.ciudad);}var c=p.clase||'restaurante';if(clases.indexOf(c)<0){clases.push(c);}});
+  var CL={restaurante:'Restaurantes',visita:'Qué ver',pueblo:'Pueblos'};
+  if(clases.length>1){clases.forEach(function(c){r3.appendChild(chip(CL[c]||c,S.clase===c,function(){S.clase=(S.clase===c?null:c);refresh(true);}));});}
+  if(ciudades.length>1){if(r3.children.length){var sp=document.createElement('span');sp.className='sep';r3.appendChild(sp);}ciudades.sort().forEach(function(c){r3.appendChild(chip(c,S.ciudad===c,function(){S.ciudad=(S.ciudad===c?null:c);refresh(true);}));});}
+  r3.hidden=!r3.children.length;
 }
 
 
@@ -136,6 +168,7 @@ function renderFilters(){
 function renderList(){
   var bar=$('#listbar'); bar.textContent='';
   bar.appendChild(chip('A–Z',S.sort==='nombre',function(){S.sort='nombre';renderList();}));
+  bar.appendChild(chip('Mejor nota',S.sort==='nota',function(){S.sort='nota';renderList();}));
   bar.appendChild(chip('Más cerca de mí',S.sort==='cerca',function(){
     if(!S.me){toast('Primero pulsa el botón de ubicación del mapa.');locate();S.sort='cerca';return;}
     S.sort='cerca';renderList();}));
@@ -152,7 +185,9 @@ function renderList(){
   bar.appendChild(im);
   var l=$('#list'); l.textContent='';
   var arr=visible().slice();
-  if(S.sort==='cerca'&&S.me){arr.sort(function(a,b){return distOf(a)-distOf(b);});}else{arr.sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es');});}
+  function sc(p){return typeof p.valoracion==='number'?p.valoracion:-1;}
+  if(S.sort==='cerca'&&S.me){arr.sort(function(a,b){return distOf(a)-distOf(b);});}
+  else if(S.sort==='nota'){arr.sort(function(a,b){return sc(b)-sc(a)||(b.rating||0)-(a.rating||0)||a.nombre.localeCompare(b.nombre,'es');});}else{arr.sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es');});}
   arr.forEach(function(p){
     var c=document.createElement('button'); c.type='button'; c.className='card'+(p.visitado?' done':'');
     var th=document.createElement('span'); th.className='thumb'; th.setAttribute('aria-hidden','true');
@@ -191,13 +226,22 @@ function renderSheet(){
   h+='<div class="tags">'+(p.tipos||[]).map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join('')+'</div>';
   var facts=[]; if(typeof p.rating==='number'){facts.push('<b>★ '+esc(fmt(p.rating.toFixed(1)))+'</b> en Google');} if(p.precio){facts.push(esc('€'.repeat(p.precio)));} if(p.cierra){facts.push(esc(p.cierra));} if(S.me){facts.push('<span class="dist">'+esc(distTxt(p))+'</span>');}
   if(facts.length){h+='<p class="facts">'+facts.join(' · ')+'</p>';}
-  h+='<div class="row">'+links+'<button type="button" class="btn" data-a="onmap">Ver en el mapa</button></div>';
+  h+='<div class="row">'+links+'<button type="button" class="btn" data-a="onmap">Ver en el mapa</button><button type="button" class="btn" data-a="share">Compartir</button></div>';
   h+='<div class="row"><button type="button" class="btn '+(p.visitado?'done':'')+'" data-a="visit">'+(p.visitado?'✓ Visitado':'Marcar como visitado')+'</button></div>';
   h+='<div class="field"><div class="lab-row"><label class="lab" for="n10">Mi nota</label><span class="n10v" id="n10v">'+(has?esc(fmt(p.valoracion))+' / 10':'Sin nota')+'</span></div><input type="range" id="n10" min="0" max="10" step="0.5" value="'+(has?p.valoracion:7)+'" class="'+(has?'':'unset')+'" aria-label="Mi nota sobre 10">'+(has?'<button type="button" class="link" data-a="clearnote">Quitar nota</button>':'')+'</div>';
-  h+='<div class="field"><label class="lab" for="plato">Qué pedir</label><input type="text" id="plato" maxlength="120" placeholder="Plato o hamburguesa que pediste o quieres pedir"></div>';
+  h+='<div class="field"><label class="lab" for="plato">'+(((p.clase||'restaurante')==='restaurante')?'Qué pedir':'Qué hacer')+'</label><input type="text" id="plato" maxlength="120" placeholder="Plato o hamburguesa que pediste o quieres pedir"></div>';
   var pl=PLANES.slice(); (p.planes||[]).forEach(function(x){if(pl.indexOf(x)<0){pl.push(x);}});
   h+='<div class="field"><span class="lab">Plan ideal</span><div class="tags" style="margin-top:0">'+pl.map(function(x){return '<button type="button" class="tag" data-a="plan" data-v="'+esc(x)+'" aria-pressed="'+((p.planes||[]).indexOf(x)>=0)+'">'+esc(x)+'</button>';}).join('')+'</div></div>';
   h+='<div class="field"><label class="lab" for="nota">Apuntes</label><textarea id="nota" placeholder="Lo que quieras recordar: con quién fuiste, qué te gustó, qué no"></textarea></div>';
+  if(p.motivo){h+='<div class="field"><span class="lab">Por qué ir</span><p style="margin:0">'+esc(p.motivo)+'</p></div>';}
+  if((p.otras||[]).length){
+    h+='<div class="field"><span class="lab">Otras sedes</span>';
+    p.otras.forEach(function(o,i){
+      var dd=S.me?' · <span class="dist">'+esc(distTxt(o))+'</span>':'';
+      h+='<div class="sede-row"><div><b>'+esc(o.nombre)+'</b><br><small>'+esc(o.direccion)+dd+'</small></div><div class="row" style="margin:0"><button type="button" class="btn" data-a="sede" data-i="'+i+'">Ver</button><a class="btn" href="'+esc(mapsSearch(o))+'" target="_blank" rel="noopener">Maps</a></div></div>';
+    });
+    h+='</div>';
+  }
   var src=[]; if(p.fuente){src.push('Visto en: '+esc(p.fuente));} if(p.sedes){src.push(esc(p.sedes));}
   if(src.length){h+='<p class="src">'+src.join('<br>')+'</p>';}
   sheet.innerHTML=h;
@@ -218,6 +262,13 @@ sheet.addEventListener('click',function(e){
   if(a==='close'){closeSheet();}
   else if(a==='expand'){S.mode='full';renderSheet();if(S.tab==='mapa'){focusOn(p,false);}}
   else if(a==='onmap'){S.mode='peek';if(S.tab!=='mapa'){setTab('mapa');}renderSheet();focusOn(p);}
+  else if(a==='share'){
+    var url=mapsSearch(p), txt=p.nombre+(p.direccion?' · '+p.direccion:'');
+    if(navigator.share){navigator.share({title:p.nombre,text:txt,url:url}).catch(function(){});}
+    else if(navigator.clipboard){navigator.clipboard.writeText(txt+' '+url).then(function(){toast('Enlace copiado.');},function(){toast('No se pudo copiar.');});}
+    else{toast('Tu navegador no permite compartir.');}
+  }
+  else if(a==='sede'){var o=(p.otras||[])[Number(t.getAttribute('data-i'))]; if(o){if(S.tab!=='mapa'){S.mode='peek';setTab('mapa');renderSheet();}map.setView([o.lat,o.lon],16,{animate:true});}}
   else if(a==='visit'){save(p.id,p.visitado?{visitado:false,fechaVisita:null}:{visitado:true,fechaVisita:new Date().toISOString().slice(0,10)});}
   else if(a==='clearnote'){save(p.id,{valoracion:null});}
   else if(a==='plan'){
@@ -240,6 +291,15 @@ document.addEventListener('keydown',function(e){
 });
 
 
+/* Buscador */
+$('#btnSearch').addEventListener('click',function(){
+  var bar=$('#searchbar'); bar.hidden=!bar.hidden;
+  $('#btnSearch').setAttribute('aria-pressed',bar.hidden?'false':'true');
+  if(!bar.hidden){$('#q').focus();}else if(S.q){S.q='';$('#q').value='';refresh(true);}
+});
+$('#q').addEventListener('input',function(e){S.q=e.target.value;refresh(true);});
+$('#q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.target.blur();}});
+
 /* Pestañas */
 function setTab(t){
   S.tab=t;
@@ -258,7 +318,7 @@ function renderState(){
   if(!msg){st.hidden=true;return;}
   st.hidden=false; st.textContent='';
   var d=document.createElement('div'); var p=document.createElement('div'); p.textContent=msg; d.appendChild(p);
-  if(btn){var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Quitar filtros';b.addEventListener('click',function(){S.fTipos=[];S.fEstados=[];S.fPlanes=[];refresh(true);});d.appendChild(b);}
+  if(btn){var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Quitar filtros';b.addEventListener('click',clearFilters);d.appendChild(b);}
   st.appendChild(d);
 }
 
@@ -280,5 +340,6 @@ refresh(false);
 fetch('data/places.json',{cache:'no-cache'}).then(function(r){if(!r.ok){throw new Error(r.status);}return r.json();}).then(function(d){
   seed=d; S.loaded=true; clearTimeout(loadT); merge(); refresh(true);
 }).catch(function(e){console.error(e);S.timedOut=true;renderState();});
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persist();}}catch(e){}
 })();

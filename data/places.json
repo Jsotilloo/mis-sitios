@@ -44,7 +44,16 @@
 "clase": "restaurante",
 "visitado": false,
 "valoracion": 7,
-"creado": "2026-12-02"
+"creado": "2026-12-02",
+"otras": [
+{
+"nombre": "BDP Burger Alcobendas",
+"direccion": "C. del Marqués de la Valdavia, 99, Alcobendas",
+"lat": 40.5462182,
+"lon": -3.6519151,
+"placeId": "ChIJrZIG6LctQg0RgVALsEnUtTs"
+}
+]
 },
 {
 "id": "briochef",
@@ -90,7 +99,16 @@
 "visitado": false,
 "valoracion": null,
 "creado": "2026-12-02",
-"foto": "fotos/frankie.jpg"
+"foto": "fotos/frankie.jpg",
+"otras": [
+{
+"nombre": "Frankie Burgers Lagasca",
+"direccion": "C. de Lagasca, 33",
+"lat": 40.4257213,
+"lon": -3.6856592,
+"placeId": "ChIJl-GG4HApQg0ROPjBl9SlpW4"
+}
+]
 },
 {
 "id": "hundred",
@@ -114,7 +132,16 @@
 "visitado": false,
 "valoracion": 10,
 "creado": "2026-12-02",
-"foto": "fotos/hundred.jpg"
+"foto": "fotos/hundred.jpg",
+"otras": [
+{
+"nombre": "Hundred Chueca",
+"direccion": "Pl. de Pedro Zerolo, 1",
+"lat": 40.4210574,
+"lon": -3.6998177,
+"placeId": "ChIJh9sdBQApQg0R2s1uI47pIX4"
+}
+]
 },
 {
 "id": "jenkins",
@@ -162,7 +189,16 @@
 "visitado": false,
 "valoracion": null,
 "creado": "2026-12-02",
-"foto": "fotos/juanchos-bbq.jpg"
+"foto": "fotos/juanchos-bbq.jpg",
+"otras": [
+{
+"nombre": "Juancho's BBQ Embajadores",
+"direccion": "C. de Embajadores, 177",
+"lat": 40.3926144,
+"lon": -3.6934736,
+"placeId": "ChIJl6HwzgknQg0RHxz2UV7b9_M"
+}
+]
 },
 {
 "id": "la-bistroteca",
@@ -186,7 +222,16 @@
 "clase": "restaurante",
 "visitado": false,
 "valoracion": null,
-"creado": "2026-12-02"
+"creado": "2026-12-02",
+"otras": [
+{
+"nombre": "La Bistroteca General Pardiñas",
+"direccion": "C. del Gral. Pardiñas, 10",
+"lat": 40.4242215,
+"lon": -3.6785977,
+"placeId": "ChIJHZgRMyMpQg0RV3BxsrwLhyo"
+}
+]
 },
 {
 "id": "new-york-burger",
@@ -210,7 +255,16 @@
 "visitado": false,
 "valoracion": null,
 "creado": "2026-12-02",
-"foto": "fotos/new-york-burger.jpg"
+"foto": "fotos/new-york-burger.jpg",
+"otras": [
+{
+"nombre": "New York Burger Castellana",
+"direccion": "P.º de la Castellana, 89",
+"lat": 40.449999,
+"lon": -3.6915974,
+"placeId": "ChIJw8dSQOMoQg0Rkr89y-WiiOE"
+}
+]
 },
 {
 "id": "rancho-santa-africa",
@@ -233,7 +287,16 @@
 "clase": "restaurante",
 "visitado": false,
 "valoracion": null,
-"creado": "2026-12-02"
+"creado": "2026-12-02",
+"otras": [
+{
+"nombre": "El Rancho de Santa África El Pilar",
+"direccion": "Cmo. de Ganapanes, 1",
+"lat": 40.4703163,
+"lon": -3.7150253,
+"placeId": "ChIJv4inQwApQg0RFl9lXDEDmpw"
+}
+]
 },
 {
 "id": "tacos-oclock",
@@ -302,7 +365,16 @@
 "clase": "restaurante",
 "visitado": false,
 "valoracion": null,
-"creado": "2026-12-02"
+"creado": "2026-12-02",
+"otras": [
+{
+"nombre": "Totò e Peppino Retiro",
+"direccion": "Av. del Mediterráneo, 21",
+"lat": 40.4073575,
+"lon": -3.6745749,
+"placeId": "ChIJa9s5jMUnQg0RBgXwny7hYoQ"
+}
+]
 },
 {
 "id": "tres-por-cuatro",
